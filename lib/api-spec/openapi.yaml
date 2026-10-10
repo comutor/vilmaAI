@@ -1,0 +1,490 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+paths:
+  /interviews:
+    get:
+      operationId: listSavedInterviews
+      summary: List the signed-in user's sessions, reports and deletion markers
+      responses:
+        "200":
+          description: Account-owned interview records
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InterviewRecord" }
+        "401":
+          description: Sign-in required
+        "503":
+          description: Database unavailable
+  /interviews/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, minLength: 1, maxLength: 80, pattern: "^[a-zA-Z0-9_-]+$" }
+    get:
+      operationId: getSavedInterview
+      responses:
+        "200":
+          description: An account-owned interview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InterviewRecord" }
+        "401":
+          description: Sign-in required
+        "404":
+          description: Interview not found in this account
+    put:
+      operationId: saveInterview
+      summary: Create or update a session or completed report with optimistic version checks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InterviewSnapshotInput" }
+      responses:
+        "200":
+          description: Saved interview and its new version
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InterviewRecord" }
+        "400":
+          description: Invalid snapshot
+        "401":
+          description: Sign-in required
+        "403":
+          description: Invalid origin or incomplete profile
+        "409":
+          description: A newer version already exists
+        "503":
+          description: Database unavailable
+    delete:
+      operationId: deleteSavedInterview
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InterviewDeletionInput" }
+      responses:
+        "200":
+          description: Deleted record; content has been removed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InterviewRecord" }
+        "400":
+          description: Invalid version
+        "401":
+          description: Sign-in required
+        "403":
+          description: Invalid origin
+        "409":
+          description: A newer version already exists
+        "503":
+          description: Database unavailable
+  /coach/realtime:
+    post:
+      operationId: connectInterviewRealtime
+      summary: Authenticate and exchange an audio-only WebRTC SDP offer for a persistent AI interview
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RealtimeInterviewInput" }
+      responses:
+        "200":
+          description: SDP answer, application lease ID and server-enforced expiry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RealtimeInterviewConnection" }
+        "400":
+          description: Invalid or oversized context or audio SDP
+        "401":
+          description: Sign-in required
+        "403":
+          description: Invalid origin
+        "429":
+          description: Connection or usage limit reached
+        "502":
+          description: Provider could not connect
+        "503":
+          description: Realtime service unavailable
+  /coach/realtime/close:
+    post:
+      operationId: closeInterviewRealtime
+      summary: Hang up the current user's persistent voice connection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RealtimeInterviewClose" }
+      responses:
+        "204":
+          description: Connection closed or already absent
+        "401":
+          description: Sign-in required
+        "403":
+          description: Invalid origin
+        "503":
+          description: Hangup could not be confirmed; server will retry
+  /coach/conversation:
+    post:
+      operationId: streamInterviewConversation
+      summary: Stream conversational AI speech and its transcript for a typed message or opener
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConversationInput" }
+      responses:
+        "200":
+          description: SSE events (assistant_transcript, audio PCM16 at 24 kHz, done, error)
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "400":
+          description: Invalid conversation
+        "401":
+          description: Sign-in required
+        "429":
+          description: AI usage limit reached
+        "503":
+          description: AI busy
+  /coach/voice:
+    post:
+      operationId: streamInterviewVoice
+      summary: Stream a speech-to-speech interview response and both speakers' transcripts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VoiceConversationInput" }
+      responses:
+        "200":
+          description: SSE events (user_transcript, assistant_transcript, audio PCM16 at 24 kHz, done, error)
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "400":
+          description: Invalid or empty audio
+        "401":
+          description: Sign-in required
+        "429":
+          description: AI usage limit reached
+        "503":
+          description: AI busy
+  /account/profile:
+    get:
+      operationId: getAccountProfile
+      responses:
+        "200":
+          description: Current user's saved profile, or null before onboarding
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profile]
+                properties:
+                  profile:
+                    anyOf:
+                      - $ref: "#/components/schemas/AccountProfile"
+                      - type: "null"
+        "401":
+          description: Sign-in required
+    put:
+      operationId: saveAccountProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProfileInput" }
+      responses:
+        "200":
+          description: Saved current-user profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountProfile" }
+        "400":
+          description: Invalid profile or country/region
+        "401":
+          description: Sign-in required
+  /coach/plan:
+    post:
+      operationId: createInterviewPlan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PreparationInput" }
+      responses:
+        "200":
+          description: Personalized interview plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InterviewPlan" }
+        "401":
+          description: Sign-in required
+  /coach/turn:
+    post:
+      operationId: createInterviewTurn
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InterviewContext" }
+      responses:
+        "200":
+          description: Next adaptive question
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InterviewTurn" }
+        "401":
+          description: Sign-in required
+  /coach/feedback:
+    post:
+      operationId: createInterviewFeedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InterviewContext" }
+      responses:
+        "200":
+          description: Transcript-based coaching report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedbackReport" }
+        "401":
+          description: Sign-in required
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+components:
+  schemas:
+    StoredConversationLine:
+      type: object
+      required: [id, role, text, at]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 120 }
+        role: { type: string, enum: [user, assistant] }
+        text: { type: string, maxLength: 10000 }
+        at: { type: number, minimum: 0, maximum: 9000000000000 }
+    StoredSession:
+      type: object
+      required: [id, startedAt, preparation, plan, transcript, currentQuestion, elapsed, awaitingNext, finished]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 80, pattern: "^[a-zA-Z0-9_-]+$" }
+        startedAt: { type: number, minimum: 0, maximum: 9000000000000 }
+        preparation: { $ref: "#/components/schemas/PreparationInput" }
+        plan: { $ref: "#/components/schemas/InterviewPlan" }
+        transcript: { type: array, maxItems: 40, items: { $ref: "#/components/schemas/TranscriptEntry" } }
+        conversation: { type: array, maxItems: 160, items: { $ref: "#/components/schemas/StoredConversationLine" } }
+        currentQuestion: { type: string, maxLength: 10000 }
+        elapsed: { type: number, minimum: 0, maximum: 10000000 }
+        awaitingNext: { type: boolean }
+        finished: { type: boolean }
+    StoredReport:
+      type: object
+      required: [id, createdAt, preparation, plan, transcript, feedback, duration]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 80, pattern: "^[a-zA-Z0-9_-]+$" }
+        createdAt: { type: number, minimum: 0, maximum: 9000000000000 }
+        preparation: { $ref: "#/components/schemas/PreparationInput" }
+        plan: { $ref: "#/components/schemas/InterviewPlan" }
+        transcript: { type: array, maxItems: 40, items: { $ref: "#/components/schemas/TranscriptEntry" } }
+        conversation: { type: array, maxItems: 160, items: { $ref: "#/components/schemas/StoredConversationLine" } }
+        feedback: { $ref: "#/components/schemas/FeedbackReport" }
+        duration: { type: number, minimum: 0, maximum: 10000000 }
+    InterviewSnapshotInput:
+      type: object
+      required: [expectedVersion, session, report]
+      properties:
+        expectedVersion: { type: integer, minimum: 0, maximum: 2000000000 }
+        session:
+          anyOf:
+            - $ref: "#/components/schemas/StoredSession"
+            - type: "null"
+        report:
+          anyOf:
+            - $ref: "#/components/schemas/StoredReport"
+            - type: "null"
+    InterviewDeletionInput:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion: { type: integer, minimum: 0, maximum: 2000000000 }
+    InterviewRecord:
+      type: object
+      required: [id, version, status, session, report, updatedAt]
+      properties:
+        id: { type: string }
+        version: { type: integer }
+        status: { type: string, enum: [active, completed, deleted] }
+        session:
+          anyOf:
+            - $ref: "#/components/schemas/StoredSession"
+            - type: "null"
+        report:
+          anyOf:
+            - $ref: "#/components/schemas/StoredReport"
+            - type: "null"
+        updatedAt: { type: string, format: date-time }
+    ConversationMessage:
+      type: object
+      required: [role, text]
+      properties:
+        role: { type: string, enum: [user, assistant] }
+        text: { type: string, minLength: 1, maxLength: 10000 }
+    ConversationContext:
+      type: object
+      required: [preparation, plan, messages, voice]
+      properties:
+        preparation: { $ref: "#/components/schemas/PreparationInput" }
+        plan: { $ref: "#/components/schemas/InterviewPlan" }
+        messages:
+          type: array
+          maxItems: 40
+          items: { $ref: "#/components/schemas/ConversationMessage" }
+        voice: { type: string, enum: [nova, shimmer, alloy] }
+    RealtimeInterviewInput:
+      allOf:
+        - $ref: "#/components/schemas/ConversationContext"
+        - type: object
+          required: [sdp]
+          properties:
+            sdp: { type: string, minLength: 20, maxLength: 20000 }
+    RealtimeInterviewConnection:
+      type: object
+      required: [sdp, leaseId, expiresAt]
+      properties:
+        sdp: { type: string }
+        leaseId: { type: string }
+        expiresAt: { type: integer }
+    RealtimeInterviewClose:
+      type: object
+      required: [leaseId]
+      properties:
+        leaseId: { type: string, minLength: 1, maxLength: 80 }
+    ConversationInput:
+      allOf:
+        - $ref: "#/components/schemas/ConversationContext"
+        - type: object
+          required: [action]
+          properties:
+            action: { type: string, enum: [start, message, repeat] }
+            message: { type: string, maxLength: 10000 }
+    VoiceConversationInput:
+      allOf:
+        - $ref: "#/components/schemas/ConversationContext"
+        - type: object
+          required: [audio]
+          properties:
+            audio: { type: string, minLength: 16, maxLength: 8000000 }
+    ProfileInput:
+      type: object
+      required: [firstName, lastName, country, region, city, address, postalCode]
+      properties:
+        firstName: { type: string, minLength: 1, maxLength: 100 }
+        lastName: { type: string, minLength: 1, maxLength: 100 }
+        country: { type: string, minLength: 2, maxLength: 2 }
+        region: { type: string, maxLength: 100 }
+        city: { type: string, maxLength: 150 }
+        address: { type: string, maxLength: 300 }
+        postalCode: { type: string, maxLength: 30 }
+    AccountProfile:
+      allOf:
+        - $ref: "#/components/schemas/ProfileInput"
+        - type: object
+          required: [id, email, createdAt, updatedAt]
+          properties:
+            id: { type: string }
+            email: { type: string }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    PreparationInput:
+      type: object
+      required: [resume, jobDescription, role, style, questionCount]
+      properties:
+        resume: { type: string, minLength: 30, maxLength: 24000 }
+        jobDescription: { type: string, minLength: 30, maxLength: 16000 }
+        role: { type: string, minLength: 2, maxLength: 200 }
+        style: { type: string, enum: [behavioral, technical, case, introduction] }
+        questionCount: { type: integer, minimum: 3, maximum: 10 }
+    InterviewPlan:
+      type: object
+      required: [summary, competencies, strengths, focusAreas, questions]
+      properties:
+        summary: { type: string }
+        competencies: { type: array, items: { type: string } }
+        strengths: { type: array, items: { type: string } }
+        focusAreas: { type: array, items: { type: string } }
+        questions: { type: array, items: { type: string } }
+    TranscriptEntry:
+      type: object
+      required: [question, answer]
+      properties:
+        question: { type: string, maxLength: 4000 }
+        answer: { type: string, minLength: 1, maxLength: 10000 }
+    InterviewContext:
+      type: object
+      required: [preparation, plan, transcript]
+      properties:
+        preparation: { $ref: "#/components/schemas/PreparationInput" }
+        plan: { $ref: "#/components/schemas/InterviewPlan" }
+        transcript:
+          type: array
+          maxItems: 40
+          items: { $ref: "#/components/schemas/TranscriptEntry" }
+    InterviewTurn:
+      type: object
+      required: [question, finished]
+      properties:
+        question: { type: string }
+        finished: { type: boolean }
+    SkillFeedback:
+      type: object
+      required: [skill, score, feedback, evidence, exercise]
+      properties:
+        skill: { type: string }
+        score: { type: integer, minimum: 1, maximum: 5 }
+        feedback: { type: string }
+        evidence: { type: string }
+        exercise: { type: string }
+    FeedbackReport:
+      type: object
+      required: [summary, skills, strengths, improvements, drills, answerOutline]
+      properties:
+        summary: { type: string }
+        skills: { type: array, items: { $ref: "#/components/schemas/SkillFeedback" } }
+        strengths: { type: array, items: { type: string } }
+        improvements: { type: array, items: { type: string } }
+        drills: { type: array, items: { type: string } }
+        answerOutline: { type: array, items: { type: string } }
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+

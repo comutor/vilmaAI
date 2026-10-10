@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Vilma — AI Interview Coach"
+description = "A professional AI interview practice app for students and job seekers, with résumé and job-specific questions, adaptive practice and evidence-based coaching."
+version = "1.0.0"
+id = "artifacts/interview-coach"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25252
+
+[services.development]
+run = "pnpm --filter @workspace/interview-coach run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/interview-coach", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/interview-coach/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25252"
+BASE_PATH = "/"
