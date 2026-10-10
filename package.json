@@ -2,9 +2,15 @@
   "name": "workspace",
   "version": "0.0.0",
   "license": "MIT",
+  "packageManager": "pnpm@10.26.1",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "preinstall": "sh -c 'rm -f package-lock.json yarn.lock; case \"$npm_config_user_agent\" in pnpm/*) ;; *) echo \"Use pnpm instead\" >&2; exit 1 ;; esac'",
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
+    "build:railway": "pnpm run typecheck:libs && pnpm --filter @workspace/api-server run typecheck && pnpm --filter @workspace/interview-coach run typecheck && NODE_ENV=production VITE_CLERK_AUTH_MODE=direct BASE_PATH=/ PORT=8080 pnpm --filter @workspace/interview-coach run build && pnpm --filter @workspace/api-server run build",
+    "start:railway": "NODE_ENV=production SERVE_WEB_APP=true CLERK_AUTH_MODE=direct OPENAI_PROVIDER=direct node --enable-source-maps artifacts/api-server/dist/index.mjs",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
   },

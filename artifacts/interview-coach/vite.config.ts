@@ -21,6 +21,10 @@ if (Number.isNaN(port) || port <= 0) {
 
 const basePath = process.env.BASE_PATH;
 
+if (process.env.VITE_CLERK_AUTH_MODE === 'direct' && !process.env.VITE_CLERK_PUBLISHABLE_KEY) {
+  throw new Error('VITE_CLERK_PUBLISHABLE_KEY must be configured before a standalone build.');
+}
+
 if (!basePath) {
   throw new Error(
     'BASE_PATH environment variable is required but was not provided.',

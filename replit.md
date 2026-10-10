@@ -51,6 +51,14 @@ Résumé + job description → tailored plan → spoken or typed conversational 
 
 Neon is external: Replit's Publish flow does not migrate it. Apply reviewed schema changes explicitly using the project's Drizzle push command against the intended development branch. Do not switch the connection to Replit's runtime-managed `DATABASE_URL`. Before production migrations, confirm the target and the user's authorization.
 
+## External hosting
+
+- The user chose Railway for the whole app for the initial external release, keeping Neon unchanged.
+- `pnpm run build:railway` builds Vilma and its API; `pnpm run start:railway` serves both from one origin. Railpack installs runtime FFmpeg.
+- Replit previews retain managed Clerk and managed AI defaults. Railway's explicit start/build commands use direct OpenAI and direct Clerk key resolution.
+- External production authentication still requires domain-valid Clerk configuration. Do not silently replace the existing tenant: different Clerk user IDs do not inherit existing Neon interview history.
+- See `docs/railway-deployment.md` for required variables, service settings and launch checks. Hosting preparation is not a deployment.
+
 ## Gotchas
 
 _Populate as you build — sharp edges, "always run X before Y" rules._

@@ -31,12 +31,13 @@ import {
   Router as WouterRouter,
 } from 'wouter';
 
-const clerkPubKey = publishableKeyFromHost(
+const directClerk = import.meta.env.VITE_CLERK_AUTH_MODE === 'direct';
+const clerkPubKey = directClerk ? import.meta.env.VITE_CLERK_PUBLISHABLE_KEY : publishableKeyFromHost(
   window.location.hostname,
   import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
 );
 
-const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+const clerkProxyUrl = directClerk ? undefined : import.meta.env.VITE_CLERK_PROXY_URL;
 
 const queryClient = new QueryClient();
 

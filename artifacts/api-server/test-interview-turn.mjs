@@ -10,7 +10,8 @@ const dir = await mkdtemp(join(cache, "vilma-turn-tests-"));
 try {
   const files = ["./src/lib/interview-turn.test.ts", "./src/lib/realtime-session.test.ts",
     "../interview-coach/src/lib/realtime-transcript.test.ts",
-    "../interview-coach/src/lib/realtime-room.test.ts", "./src/routes/realtime.test.ts"];
+    "../interview-coach/src/lib/realtime-room.test.ts", "./src/routes/realtime.test.ts",
+    "./src/lib/hosting-config.test.ts", "./src/lib/standalone-web.test.ts"];
   const outfiles = await Promise.all(files.map(async (file, index) => {
     const outfile = join(dir, `${index}.test.mjs`);
     await build({
